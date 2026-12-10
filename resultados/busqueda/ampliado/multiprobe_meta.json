@@ -1,0 +1,9 @@
+{
+  "n": 263539,
+  "dim": 384,
+  "consultas": 1000,
+  "k": 10,
+  "emb": "data/procesado/embeddings_ampliado.npy",
+  "radio": 2,
+  "nota": "sondeos=1 es el LSH con tablas sin multi-probe"
+}

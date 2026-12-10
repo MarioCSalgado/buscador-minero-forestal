@@ -1,0 +1,12 @@
+{
+  "n_base": 10000,
+  "n_sint": 2000,
+  "n_total": 12000,
+  "n_perm": 128,
+  "shingle_k": 3,
+  "t_exacto_todos_s": 4.130742599954829,
+  "t_firmas_s": 7.217935499968007,
+  "t_shingles_s": 2.340378499997314,
+  "memoria_firmas_MB": 5.859375,
+  "memoria_shingles_MB": 15.881111145019531
+}

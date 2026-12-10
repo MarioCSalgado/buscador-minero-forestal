@@ -1,0 +1,9 @@
+{
+  "n_real": 263539,
+  "replicas": 3,
+  "dim": 384,
+  "consultas": 1000,
+  "k": 10,
+  "emb": "data/procesado/embeddings_ampliado.npy",
+  "nota": "sobre n_real son copias rotadas al azar: sirven para tiempo y memoria"
+}

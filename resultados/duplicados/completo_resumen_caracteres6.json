@@ -1,0 +1,28 @@
+{
+  "documentos": 203454,
+  "shingle": "caracteres",
+  "k": 6,
+  "b": 32,
+  "r": 4,
+  "t": 0.35,
+  "pares_totales": 20696663331,
+  "candidatos": 1260456,
+  "fraccion_comparada": 6.0901411007254305e-05,
+  "pares_duplicados": 107856,
+  "pares_identicos": 82949,
+  "grupos": 2747,
+  "docs_en_grupos": 6531,
+  "docs_sobrantes": 3784,
+  "grupo_mas_grande": 453,
+  "baldes_grandes_ignorados": 0,
+  "tiempos_s": {
+    "shingles": 41.935819000000265,
+    "firmas": 356.37116369999967,
+    "lsh": 2.935836799999379,
+    "verificacion": 38.173828899998625
+  },
+  "memoria_pico_MB": 2263.213797569275,
+  "memoria_firmas_MB": 99.3427734375,
+  "memoria_shingles_MB": 1409.6411590576172,
+  "cruzados_mineria_forestal": 260
+}

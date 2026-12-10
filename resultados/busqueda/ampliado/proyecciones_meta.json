@@ -1,0 +1,8 @@
+{
+  "n": 263539,
+  "dim": 384,
+  "consultas": 1000,
+  "k": 10,
+  "emb": "data/procesado/embeddings_ampliado.npy",
+  "nota": "PCA sin centrar ajustada sobre todo el corpus; proyecci\u00f3n aleatoria gaussiana normalizada"
+}

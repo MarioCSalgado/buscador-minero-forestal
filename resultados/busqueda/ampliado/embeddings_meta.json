@@ -1,0 +1,18 @@
+{
+  "n": 263539,
+  "dim": 384,
+  "modelo": "sentence-transformers/all-MiniLM-L6-v2",
+  "corpus": "data/procesado/corpus_ampliado.jsonl.gz",
+  "segundos_esta_corrida": 1554.1640086000116,
+  "calculados_esta_corrida": 59672,
+  "reusados_esta_corrida": 203867,
+  "MB": 386.04345703125,
+  "tokens": {
+    "largo_maximo_modelo": 256,
+    "promedio": 246.31416223025815,
+    "mediana": 225.0,
+    "p90": 410.0,
+    "fraccion_cortados": 0.40667605174186744,
+    "fraccion_tokens_perdidos": 0.2023300185779858
+  }
+}

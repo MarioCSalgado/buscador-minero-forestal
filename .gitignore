@@ -1,0 +1,13 @@
+# clave personal de la API de OpenAlex (no subir)
+.openalex_key
+.env
+# datos descargados y derivados (pesados; se regeneran con los scripts)
+data/raw/
+data/raw_otros_tipos/
+data/procesado/
+.venv/
+*.log
+__pycache__/
+*.pyc
+# salidas de la prueba rápida del readme
+prueba/
