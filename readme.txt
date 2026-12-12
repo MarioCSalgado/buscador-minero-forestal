@@ -31,11 +31,33 @@ data/muestra/corpus_muestra.jsonl.gz trae 2000 resúmenes ya limpios. Todo lo qu
 la prueba queda en la carpeta prueba/ (no se sube al repositorio), así que no toca los
 resultados ni las figuras de la corrida completa.
 
+    python src/pruebas.py               # pruebas de MinHash, LSH, LSHBloom y SimHash (~5 s)
     python src/exp_duplicados.py muestra --corpus data/muestra/corpus_muestra.jsonl.gz --n 1500 --n-sint 300 --res prueba/resultados/duplicados --fig prueba/figuras
     python src/embeddings.py --corpus data/muestra/corpus_muestra.jsonl.gz --out prueba/embeddings.npy
     python src/exp_busqueda.py --emb prueba/embeddings.npy --consultas 200 --res prueba/resultados/busqueda --fig prueba/figuras
 
 Los resultados quedan en prueba/resultados/ y las figuras en prueba/figuras/.
+
+CONSULTAR EL SISTEMA
+--------------------
+buscar.py recibe un texto o un documento del corpus y muestra los resúmenes más parecidos
+por significado (SimHash + reordenar) y sus casi duplicados (MinHash + LSH + Jaccard exacto).
+Con los datos de ejemplo y los embeddings de la prueba rápida:
+
+    python src/buscar.py --idx 325 --emb prueba/embeddings.npy          # documento 325 de la muestra (tiene 3 copias)
+    python src/buscar.py "copper flotation recovery from mine tailings" --emb prueba/embeddings.npy
+    python src/buscar.py --id W2038705035 --emb prueba/embeddings.npy   # por id de OpenAlex
+
+Con el corpus completo: --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
+(cada consulta rehace las firmas MinHash del corpus, unos 2 minutos).
+
+rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]: toma los 50
+vecinos por significado, descarta los casi duplicados entre ellos (Jaccard >= 0,5) y pasa
+los 8 primeros al modelo. Necesita `pip install anthropic` y credenciales de Anthropic
+(`ant auth login` o la variable ANTHROPIC_API_KEY); cada pregunta cuesta centavos de dólar.
+Con --sin-llm sólo muestra lo recuperado (gratis, ~14 s con el corpus completo).
+
+    python src/rag.py "copper recovery from flotation tailings" --emb prueba/embeddings.npy --sin-llm
 
 CORRIDA COMPLETA
 ----------------
@@ -117,6 +139,9 @@ src/simhash.py             SimHash: firmas + Hamming, índice LSH con tablas (co
                            proyección aleatoria
 src/exp_busqueda.py        experimentos de búsqueda por significado (base, multiprobe,
                            proyecciones, escala)
+src/buscar.py              consulta: parecidos por significado y casi duplicados de un texto
+src/rag.py                 pregunta -> respuesta de Claude con citas a los resúmenes (RAG)
+src/pruebas.py             pruebas de los algoritmos propios contra la teoría y el cálculo exacto
 
 DATOS
 -----

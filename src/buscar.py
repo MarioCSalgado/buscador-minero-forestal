@@ -1,0 +1,120 @@
+"""Consulta el sistema: resúmenes parecidos por significado y casi duplicados de un texto.
+
+    # con los datos de ejemplo (los embeddings salen de la prueba rápida del readme)
+    python src/buscar.py --idx 0 --emb prueba/embeddings.npy
+    python src/buscar.py "copper flotation recovery from tailings" --emb prueba/embeddings.npy
+
+    # con el corpus completo
+    python src/buscar.py --id W2034567890 --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
+
+La consulta es un texto libre o un documento del corpus (--idx posición, --id de OpenAlex).
+  Por significado: SimHash de 256 bits, se reordenan los 1000 mejores con el coseno exacto.
+  Casi duplicados: MinHash (128 permutaciones) + LSH por bandas (b=32, r=4); los candidatos
+                   se verifican con el Jaccard exacto de los shingles de 3 palabras (J >= 0,5).
+Sin --emb, los embeddings del corpus se calculan al momento (sólo conviene con la muestra).
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import sys
+
+import numpy as np
+
+import lshbloom as lb
+import minhash_lsh as ml
+from simhash import FirmasHamming
+
+MODELO = "sentence-transformers/all-MiniLM-L6-v2"
+
+
+def casi_duplicados(S: list[np.ndarray], sq: np.ndarray, b: int = 32, r: int = 4, t: float = 0.5,
+                    excluir: int | None = None):
+    """Documentos de S que comparten una banda LSH con el conjunto sq y tienen Jaccard exacto >= t.
+
+    Devuelve (ids, jaccard) ordenados de mayor a menor Jaccard, y cuántos candidatos se verificaron.
+    """
+    mh = ml.MinHasher(128)
+    K = lb.claves_bandas(mh.firmas(S), b, r)
+    kq = lb.claves_bandas(mh.firmas([sq]), b, r)[0]
+    cand = np.flatnonzero((K == kq).any(axis=1))
+    if excluir is not None:
+        cand = cand[cand != excluir]
+    jac = ml.jaccard_exacto(S + [sq], cand, np.full(len(cand), len(S)))
+    ok = jac >= t
+    orden = np.argsort(-jac[ok], kind="stable")
+    return cand[ok][orden], jac[ok][orden], len(cand)
+
+
+def embeddings(textos: list[str]) -> np.ndarray:
+    from sentence_transformers import SentenceTransformer
+    modelo = SentenceTransformer(MODELO, device="cpu")
+    return modelo.encode(textos, batch_size=64, normalize_embeddings=True, convert_to_numpy=True,
+                         show_progress_bar=len(textos) > 1).astype(np.float32)
+
+
+def fila(d: dict, valor: str) -> str:
+    return f"  {valor}  {d['dominio']:8s} {d.get('anio') or '':4}  {d['id']:12s} {d.get('titulo', '')[:80]}"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("texto", nargs="?", help="texto de la consulta (o usar --idx / --id)")
+    ap.add_argument("--idx", type=int, help="posición del documento en el corpus")
+    ap.add_argument("--id", help="id de OpenAlex del documento (p. ej. W2034567890)")
+    ap.add_argument("--corpus", default="data/muestra/corpus_muestra.jsonl.gz")
+    ap.add_argument("--emb", help="embeddings del corpus (.npy, mismo orden); sin esto se calculan")
+    ap.add_argument("--k", type=int, default=10, help="cuántos resultados por significado")
+    ap.add_argument("--t", type=float, default=0.5, help="Jaccard mínimo para casi duplicado")
+    a = ap.parse_args()
+    if sum(x is not None for x in (a.texto, a.idx, a.id)) != 1:
+        ap.error("dar exactamente una consulta: un texto, --idx o --id")
+
+    with gzip.open(a.corpus, "rt", encoding="utf-8") as f:
+        docs = [json.loads(x) for x in f]
+    n = len(docs)
+    i = a.idx
+    if a.id is not None:
+        i = next((j for j, d in enumerate(docs) if d["id"] == a.id), None)
+        if i is None:
+            sys.exit(f"no hay ningún documento con id {a.id} en {a.corpus}")
+    if i is not None and not 0 <= i < n:
+        sys.exit(f"--idx debe estar entre 0 y {n - 1}")
+    texto = docs[i]["texto"] if i is not None else a.texto
+
+    if a.emb:
+        X = np.load(a.emb).astype(np.float32)
+        if len(X) != n:
+            sys.exit(f"{a.emb} tiene {len(X)} vectores y {a.corpus} {n} documentos: no son del mismo corpus")
+        q = X[i] if i is not None else embeddings([texto])[0]
+    else:
+        print(f"calculando los embeddings de {n} documentos (usar --emb para no repetirlo)...", file=sys.stderr)
+        E = embeddings([d["texto"] for d in docs] + ([texto] if i is None else []))
+        X = E[:n]
+        q = X[i] if i is not None else E[n]
+
+    print("CONSULTA" + (f" (documento {i})" if i is not None else ""))
+    if i is not None:
+        print(fila(docs[i], "     "))
+    else:
+        print(f"  {texto[:110]}")
+
+    F = FirmasHamming(X.shape[1], 256).indexar(X)
+    top = F.buscar(q, a.k, reordenar=min(1000, n - 1), X=X, excluir=i)
+    print(f"\nMÁS PARECIDOS POR SIGNIFICADO (coseno; SimHash 256 bits + reordenar 1000 de {n})")
+    for j in top:
+        print(fila(docs[j], f"{X[j] @ q:.3f}"))
+
+    S = ml.shingles_lote([d["texto"] for d in docs])
+    ids, jac, nc = casi_duplicados(S, ml.shingles(texto), t=a.t, excluir=i)
+    print(f"\nCASI DUPLICADOS (Jaccard de shingles de 3 palabras >= {a.t}; "
+          f"LSH propuso {nc} candidatos de {n})")
+    for j, v in zip(ids, jac):
+        print(fila(docs[j], f"{v:.3f}"))
+    if len(ids) == 0:
+        print("  ninguno")
+
+
+if __name__ == "__main__":
+    main()
