@@ -51,11 +51,12 @@ Con los datos de ejemplo y los embeddings de la prueba rápida:
 Con el corpus completo: --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
 (cada consulta rehace las firmas MinHash del corpus, unos 2 minutos).
 
-rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]: toma los 50
-vecinos por significado, descarta los casi duplicados entre ellos (Jaccard >= 0,5) y pasa
-los 8 primeros al modelo. Necesita `pip install anthropic` y credenciales de Anthropic
+rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]. Búsqueda
+híbrida: une los 1000 mejores por significado (SimHash) y los 1000 mejores por palabras
+(BM25) con Reciprocal Rank Fusion, descarta los casi duplicados entre los 50 primeros
+(Jaccard >= 0,5) y pasa 8 al modelo (--modo significado|palabras usa una sola lista). Necesita `pip install anthropic` y credenciales de Anthropic
 (`ant auth login` o la variable ANTHROPIC_API_KEY); cada pregunta cuesta centavos de dólar.
-Con --sin-llm sólo muestra lo recuperado (gratis, ~14 s con el corpus completo).
+Con --sin-llm sólo muestra lo recuperado (gratis; ~35 s con el corpus completo, ~20 s son armar BM25).
 
     python src/rag.py "copper recovery from flotation tailings" --emb prueba/embeddings.npy --sin-llm
 

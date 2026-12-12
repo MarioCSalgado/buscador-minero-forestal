@@ -4,8 +4,10 @@
     python src/rag.py "..." --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
     python src/rag.py "..." --emb prueba/embeddings.npy --sin-llm      # sólo muestra lo recuperado
 
-1. Recuperar: SimHash 256 bits + reordenar 1000 con el coseno exacto (igual que buscar.py),
-   se toman los --candidatos mejores.
+1. Recuperar (--modo hibrido, por defecto): dos listas de 1000, una por significado (SimHash
+   256 bits + reordenar con el coseno exacto, igual que buscar.py) y otra por palabras (BM25),
+   unidas con Reciprocal Rank Fusion (puntaje = suma de 1/(60 + puesto)). Se toman las
+   --candidatos primeras. --modo significado o palabras usa sólo una de las dos listas.
 2. Quitar casi duplicados: se recorren en orden y se descarta el que tenga Jaccard de shingles
    >= 0,5 con uno ya elegido (el corpus tiene grupos de hasta 452 copias), hasta juntar --k.
 3. Generar: los --k resúmenes van a Claude como documentos con citas activadas; la respuesta
@@ -19,8 +21,10 @@ import argparse
 import gzip
 import json
 import sys
+from array import array
 
 import numpy as np
+from scipy import sparse
 
 import minhash_lsh as ml
 from buscar import embeddings, fila
@@ -31,6 +35,39 @@ SISTEMA = ("Respondes preguntas sobre literatura técnica de minería y ciencias
            "los resúmenes entregados. Responde en el idioma de la pregunta, en pocos párrafos. Si los "
            "resúmenes no alcanzan para responder, dilo y explica qué falta; no completes con "
            "conocimiento propio.")
+
+
+class BM25:
+    """BM25 (Okapi) sobre los tokens de minhash_lsh.tokenizar."""
+
+    def __init__(self, textos: list[str], k1: float = 1.2, b: float = 0.75):
+        self.vocab: dict[str, int] = {}
+        cols, fin = array("i"), array("q", [0])
+        for t in textos:
+            cols.extend(self.vocab.setdefault(w, len(self.vocab)) for w in ml.tokenizar(t))
+            fin.append(len(cols))
+        largo = np.diff(fin).astype(np.float32)
+        tf = sparse.csr_matrix((np.ones(len(cols), np.float32), np.frombuffer(cols, np.int32), np.frombuffer(fin, np.int64)),
+                               shape=(len(textos), len(self.vocab)))
+        tf.sum_duplicates()
+        n_doc = np.repeat(largo / max(largo.mean(), 1), np.diff(tf.indptr))
+        tf.data = tf.data * (k1 + 1) / (tf.data + k1 * (1 - b + b * n_doc))
+        self.W = tf.tocsc()
+        df = np.diff(self.W.indptr)
+        self.idf = np.log(1 + (len(textos) - df + 0.5) / (df + 0.5)).astype(np.float32)
+
+    def puntajes(self, consulta: str) -> np.ndarray:
+        c = sorted({self.vocab[w] for w in ml.tokenizar(consulta) if w in self.vocab})
+        return self.W[:, c] @ self.idf[c] if c else np.zeros(self.W.shape[0], np.float32)
+
+
+def rrf(listas, k: int = 60) -> list[int]:
+    """Reciprocal Rank Fusion: ordena por la suma de 1/(k + puesto) en cada lista."""
+    p: dict[int, float] = {}
+    for lista in listas:
+        for puesto, j in enumerate(lista, 1):
+            p[int(j)] = p.get(int(j), 0) + 1 / (k + puesto)
+    return sorted(p, key=p.get, reverse=True)
 
 
 def sin_duplicados(orden, textos: list[str], k: int, t: float = 0.5) -> list[int]:
@@ -88,6 +125,7 @@ def main():
     ap.add_argument("--emb", required=True, help="embeddings del corpus (.npy, mismo orden)")
     ap.add_argument("--k", type=int, default=8, help="resúmenes que se le pasan al modelo")
     ap.add_argument("--candidatos", type=int, default=50, help="vecinos de donde se eligen los k")
+    ap.add_argument("--modo", choices=["hibrido", "significado", "palabras"], default="hibrido")
     ap.add_argument("--sin-llm", action="store_true", help="sólo recuperar, sin llamar a la API")
     a = ap.parse_args()
 
@@ -97,10 +135,19 @@ def main():
     if len(X) != len(docs):
         sys.exit(f"{a.emb} tiene {len(X)} vectores y {a.corpus} {len(docs)} documentos: no son del mismo corpus")
 
+    textos = [d["texto"] for d in docs]
+    m = min(1000, len(X) - 1)
     q = embeddings([a.pregunta])[0]
-    top = FirmasHamming(X.shape[1], 256).indexar(X).buscar(q, a.candidatos, reordenar=min(1000, len(X) - 1), X=X)
-    elegidos = sin_duplicados(top, [d["texto"] for d in docs], a.k)
-    print(f"RECUPERADOS ({len(elegidos)} de {a.candidatos} vecinos, sin casi duplicados)")
+    listas = []
+    if a.modo != "palabras":
+        listas.append(FirmasHamming(X.shape[1], 256).indexar(X).buscar(q, m, reordenar=m, X=X))
+    if a.modo != "significado":
+        s = BM25(textos).puntajes(a.pregunta)
+        top = np.argpartition(-s, m)[:m]
+        top = top[np.argsort(-s[top], kind="stable")]
+        listas.append(top[s[top] > 0])  # sin documentos que no comparten ninguna palabra
+    elegidos = sin_duplicados(rrf(listas)[:a.candidatos], textos, a.k)
+    print(f"RECUPERADOS, modo {a.modo} ({len(elegidos)} de {a.candidatos} candidatos, sin casi duplicados)")
     for n, j in enumerate(elegidos, 1):
         print(f"[{n}]" + fila(docs[j], f"{X[j] @ q:.3f}"))
     if not a.sin_llm:

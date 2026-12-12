@@ -15,7 +15,7 @@ import lshbloom as lb
 import minhash_lsh as ml
 import sinteticos
 from buscar import casi_duplicados
-from rag import sin_duplicados
+from rag import BM25, rrf, sin_duplicados
 from simhash import FirmasHamming, IndiceLSH
 
 rng = np.random.default_rng(0)
@@ -97,6 +97,13 @@ def prueba_rag_sin_duplicados():
     copia = sinteticos.variante(TEXTO, "aviso", 0, random.Random(1), [])
     textos = [TEXTO, copia, OTRO, TEXTO]
     assert sin_duplicados([0, 1, 3, 2], textos, k=3) == [0, 2]  # las copias de 0 se saltan
+
+
+def prueba_bm25_y_rrf():
+    textos = ["copper flotation tailings copper", "gold ore milling", "copper prices", "forest soil carbon"]
+    s = BM25(textos).puntajes("copper tailings")
+    assert s.argmax() == 0 and s[2] > 0 and s[1] == s[3] == 0, s
+    assert rrf([[1, 2], [2, 3]])[0] == 2 and rrf([[5], [6, 5]])[0] == 5
 
 
 if __name__ == "__main__":
