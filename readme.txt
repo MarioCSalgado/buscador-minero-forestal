@@ -41,7 +41,8 @@ Los resultados quedan en prueba/resultados/ y las figuras en prueba/figuras/.
 CONSULTAR EL SISTEMA
 --------------------
 buscar.py recibe un texto o un documento del corpus y muestra los resúmenes más parecidos
-por significado (SimHash + reordenar) y sus casi duplicados (MinHash + LSH + Jaccard exacto).
+(búsqueda híbrida: significado con SimHash + palabras con BM25, ver rag.py; --modo para elegir)
+y sus casi duplicados (MinHash + LSH + Jaccard exacto).
 Con los datos de ejemplo y los embeddings de la prueba rápida:
 
     python src/buscar.py --idx 325 --emb prueba/embeddings.npy          # documento 325 de la muestra (tiene 3 copias)
@@ -143,6 +144,7 @@ src/simhash.py             SimHash: firmas + Hamming, índice LSH con tablas (co
 src/exp_busqueda.py        experimentos de búsqueda por significado (base, multiprobe,
                            proyecciones, escala)
 src/buscar.py              consulta: parecidos por significado y casi duplicados de un texto
+src/hibrido.py             búsqueda híbrida: BM25, Reciprocal Rank Fusion y recuperar()
 src/rag.py                 pregunta -> respuesta de Claude con citas a los resúmenes (RAG)
 src/pruebas.py             pruebas de los algoritmos propios contra la teoría y el cálculo exacto
 

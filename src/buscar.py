@@ -8,7 +8,9 @@
     python src/buscar.py --id W2034567890 --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
 
 La consulta es un texto libre o un documento del corpus (--idx posición, --id de OpenAlex).
-  Por significado: SimHash de 256 bits, se reordenan los 1000 mejores con el coseno exacto.
+  Parecidos (--modo hibrido, por defecto): une con Reciprocal Rank Fusion los 1000 mejores por
+                   significado (SimHash de 256 bits reordenado con el coseno exacto) y los
+                   1000 mejores por palabras (BM25). --modo significado|palabras usa una sola.
   Casi duplicados: MinHash (128 permutaciones) + LSH por bandas (b=32, r=4); los candidatos
                    se verifican con el Jaccard exacto de los shingles de 3 palabras (J >= 0,5).
 Sin --emb, los embeddings del corpus se calculan al momento (sólo conviene con la muestra).
@@ -24,7 +26,7 @@ import numpy as np
 
 import lshbloom as lb
 import minhash_lsh as ml
-from simhash import FirmasHamming
+from hibrido import recuperar
 
 MODELO = "sentence-transformers/all-MiniLM-L6-v2"
 
@@ -66,6 +68,7 @@ def main():
     ap.add_argument("--corpus", default="data/muestra/corpus_muestra.jsonl.gz")
     ap.add_argument("--emb", help="embeddings del corpus (.npy, mismo orden); sin esto se calculan")
     ap.add_argument("--k", type=int, default=10, help="cuántos resultados por significado")
+    ap.add_argument("--modo", choices=["hibrido", "significado", "palabras"], default="hibrido")
     ap.add_argument("--t", type=float, default=0.5, help="Jaccard mínimo para casi duplicado")
     a = ap.parse_args()
     if sum(x is not None for x in (a.texto, a.idx, a.id)) != 1:
@@ -100,13 +103,13 @@ def main():
     else:
         print(f"  {texto[:110]}")
 
-    F = FirmasHamming(X.shape[1], 256).indexar(X)
-    top = F.buscar(q, a.k, reordenar=min(1000, n - 1), X=X, excluir=i)
-    print(f"\nMÁS PARECIDOS POR SIGNIFICADO (coseno; SimHash 256 bits + reordenar 1000 de {n})")
+    textos = [d["texto"] for d in docs]
+    top = recuperar(q, texto, X, textos, a.corpus, a.modo, excluir=i)[:a.k]
+    print(f"\nMÁS PARECIDOS, modo {a.modo} (valor = coseno; de {n} documentos)")
     for j in top:
         print(fila(docs[j], f"{X[j] @ q:.3f}"))
 
-    S = ml.shingles_lote([d["texto"] for d in docs])
+    S = ml.shingles_lote(textos)
     ids, jac, nc = casi_duplicados(S, ml.shingles(texto), t=a.t, excluir=i)
     print(f"\nCASI DUPLICADOS (Jaccard de shingles de 3 palabras >= {a.t}; "
           f"LSH propuso {nc} candidatos de {n})")

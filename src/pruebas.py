@@ -17,7 +17,8 @@ import lshbloom as lb
 import minhash_lsh as ml
 import sinteticos
 from buscar import casi_duplicados
-from rag import BM25, rrf, sin_duplicados
+from hibrido import BM25, recuperar, rrf
+from rag import sin_duplicados
 from simhash import FirmasHamming, IndiceLSH
 
 rng = np.random.default_rng(0)
@@ -110,6 +111,9 @@ def prueba_bm25_y_rrf():
         open(corpus, "w").close()
         BM25.de_corpus(textos, corpus)
         assert np.allclose(BM25.de_corpus(textos, corpus).puntajes("copper tailings"), s)
+        X = np.eye(4, dtype=np.float32)  # el 2 es el único que está en las dos listas tras excluir al 0
+        orden = recuperar(X[0], "copper tailings", X, textos, corpus, excluir=0)
+        assert 0 not in orden and orden[0] == 2, orden
     assert rrf([[1, 2], [2, 3]])[0] == 2 and rrf([[5], [6, 5]])[0] == 5
 
 
