@@ -7,7 +7,9 @@ Termina con un error (AssertionError) si alguna falla.
 """
 from __future__ import annotations
 
+import os
 import random
+import tempfile
 
 import numpy as np
 
@@ -103,6 +105,11 @@ def prueba_bm25_y_rrf():
     textos = ["copper flotation tailings copper", "gold ore milling", "copper prices", "forest soil carbon"]
     s = BM25(textos).puntajes("copper tailings")
     assert s.argmax() == 0 and s[2] > 0 and s[1] == s[3] == 0, s
+    with tempfile.TemporaryDirectory() as d:  # guardar y leer el índice da los mismos puntajes
+        corpus = os.path.join(d, "c.jsonl.gz")
+        open(corpus, "w").close()
+        BM25.de_corpus(textos, corpus)
+        assert np.allclose(BM25.de_corpus(textos, corpus).puntajes("copper tailings"), s)
     assert rrf([[1, 2], [2, 3]])[0] == 2 and rrf([[5], [6, 5]])[0] == 5
 
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import sys
 from array import array
 
@@ -55,6 +56,27 @@ class BM25:
         self.W = tf.tocsc()
         df = np.diff(self.W.indptr)
         self.idf = np.log(1 + (len(textos) - df + 0.5) / (df + 0.5)).astype(np.float32)
+
+    @classmethod
+    def de_corpus(cls, textos: list[str], corpus: str) -> "BM25":
+        """Lee el índice de <corpus>.bm25.npz; si falta o el corpus cambió, lo arma y lo guarda."""
+        ruta = corpus + ".bm25.npz"
+        st = os.stat(corpus)
+        firma = np.array([st.st_size, st.st_mtime_ns, len(textos)], np.int64)
+        if os.path.exists(ruta):
+            z = np.load(ruta)
+            if np.array_equal(z["firma"], firma):
+                self = cls.__new__(cls)
+                self.W = sparse.csc_matrix((z["data"], z["indices"], z["indptr"]), shape=tuple(z["forma"]))
+                self.idf = z["idf"]
+                palabras = z["vocab"].tobytes().decode().split("\n")  # los tokens son [a-z0-9]+
+                self.vocab = dict(zip(palabras, range(len(palabras))))
+                return self
+        self = cls(textos)
+        palabras = "\n".join(self.vocab).encode()  # dict conserva el orden de inserción = id
+        np.savez(ruta, firma=firma, data=self.W.data, indices=self.W.indices, indptr=self.W.indptr,
+                 forma=np.array(self.W.shape), idf=self.idf, vocab=np.frombuffer(palabras, np.uint8))
+        return self
 
     def puntajes(self, consulta: str) -> np.ndarray:
         c = sorted({self.vocab[w] for w in ml.tokenizar(consulta) if w in self.vocab})
@@ -142,7 +164,7 @@ def main():
     if a.modo != "palabras":
         listas.append(FirmasHamming(X.shape[1], 256).indexar(X).buscar(q, m, reordenar=m, X=X))
     if a.modo != "significado":
-        s = BM25(textos).puntajes(a.pregunta)
+        s = BM25.de_corpus(textos, a.corpus).puntajes(a.pregunta)
         top = np.argpartition(-s, m)[:m]
         top = top[np.argsort(-s[top], kind="stable")]
         listas.append(top[s[top] > 0])  # sin documentos que no comparten ninguna palabra

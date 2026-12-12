@@ -56,7 +56,9 @@ híbrida: une los 1000 mejores por significado (SimHash) y los 1000 mejores por 
 (BM25) con Reciprocal Rank Fusion, descarta los casi duplicados entre los 50 primeros
 (Jaccard >= 0,5) y pasa 8 al modelo (--modo significado|palabras usa una sola lista). Necesita `pip install anthropic` y credenciales de Anthropic
 (`ant auth login` o la variable ANTHROPIC_API_KEY); cada pregunta cuesta centavos de dólar.
-Con --sin-llm sólo muestra lo recuperado (gratis; ~35 s con el corpus completo, ~20 s son armar BM25).
+Con --sin-llm sólo muestra lo recuperado (gratis; ~13 s con el corpus completo).
+La primera vez arma el índice BM25 (~20 s más) y lo guarda en <corpus>.bm25.npz (176 MB con
+el corpus completo); si el corpus cambia, se rehace solo.
 
     python src/rag.py "copper recovery from flotation tailings" --emb prueba/embeddings.npy --sin-llm
 
