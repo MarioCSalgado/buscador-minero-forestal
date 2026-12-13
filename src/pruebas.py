@@ -7,15 +7,18 @@ Termina con un error (AssertionError) si alguna falla.
 """
 from __future__ import annotations
 
+import gzip
 import os
 import random
 import tempfile
+from pathlib import Path
 
 import numpy as np
 
 import lshbloom as lb
 import minhash_lsh as ml
 import sinteticos
+from descargar_openalex import guardar_pagina, recortar
 from buscar import casi_duplicados, claves_lsh, claves_lsh_corpus
 from exp_duplicados import tamanos_grupos
 from hibrido import BM25, recuperar, rrf
@@ -122,6 +125,20 @@ def prueba_bm25_y_rrf():
         orden = recuperar(X[0], "copper tailings", X, textos, corpus, excluir=0)
         assert 0 not in orden and orden[0] == 2, orden
     assert rrf([[1, 2], [2, 3]])[0] == 2 and rrf([[5], [6, 5]])[0] == 5
+
+
+def prueba_descarga_reanudable():
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "x.jsonl.gz"
+        guardar_pagina(f, ["a\n", "b\n"])
+        estado = {"bytes": guardar_pagina(f, ["c\n"])}
+        completo = gzip.compress(b"perdida\n")
+        with open(f, "ab") as fo:  # corte a mitad de escribir la página siguiente
+            fo.write(completo[:len(completo) // 2])
+        recortar(f, estado)
+        guardar_pagina(f, ["d\n"])
+        with gzip.open(f, "rt") as fi:
+            assert fi.read() == "a\nb\nc\nd\n"
 
 
 if __name__ == "__main__":

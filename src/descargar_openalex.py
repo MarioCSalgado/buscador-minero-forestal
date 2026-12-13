@@ -10,7 +10,9 @@ no es artículo: ponencias, capítulos, ...) o todos. Con otros/todos el archivo
 
 Escribe data/raw/openalex_<dominio>.jsonl.gz (un trabajo por línea) y guarda el
 cursor en data/raw/openalex_<dominio>.estado.json, así que si se corta (o se acaba
-el presupuesto diario de la API) basta con volver a correr el mismo comando.
+el presupuesto diario de la API) basta con volver a correr el mismo comando. Cada página
+se escribe como un miembro gzip completo y el estado guarda hasta qué byte quedó bien escrito:
+al reanudar se recorta lo que haya de más (una página a medias o sin cursor guardado).
 
 Presupuesto: un listado con filtros cuesta US$0,0001 por llamada (200 resultados).
 Sin clave hay US$0,10/día por IP (~200 mil resultados); con una clave gratuita
@@ -128,6 +130,35 @@ def pedir(sesion: requests.Session, params: dict, reintentos: int = 5) -> reques
     return r
 
 
+def recortar(f_datos: Path, estado: dict) -> None:
+    """Deja f_datos con los bytes que el estado da por buenos (lo de más es una página sin terminar)."""
+    if "bytes" not in estado or not f_datos.exists():  # estados de antes de guardar los bytes
+        return
+    tam = f_datos.stat().st_size
+    if tam < estado["bytes"]:
+        sys.exit(f"{f_datos} tiene {tam} bytes y el estado dice {estado['bytes']}: el archivo se dañó o se reemplazó")
+    if tam > estado["bytes"]:
+        print(f"Recortando {tam - estado['bytes']} bytes de una página que no terminó de guardarse", file=sys.stderr)
+        with open(f_datos, "r+b") as f:
+            f.truncate(estado["bytes"])
+
+
+def guardar_pagina(f_datos: Path, lineas: list[str]) -> int:
+    """Agrega las líneas como un miembro gzip completo, lo baja a disco y devuelve el tamaño del archivo."""
+    with open(f_datos, "ab") as f:
+        with gzip.GzipFile(fileobj=f, mode="ab") as gz:
+            gz.write("".join(lineas).encode("utf-8"))
+        f.flush()
+        os.fsync(f.fileno())
+        return f.tell()
+
+
+def guardar_estado(f_estado: Path, estado: dict) -> None:
+    tmp = f_estado.with_suffix(".tmp")
+    tmp.write_text(json.dumps(estado))
+    os.replace(tmp, f_estado)  # atómico: nunca queda un estado a medio escribir
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dominio", choices=sorted(FILTROS), required=True)
@@ -145,6 +176,7 @@ def main() -> None:
     if estado["cursor"] is None:
         print(f"{a.dominio}: ya se descargó todo ({estado['n']} trabajos)")
         return
+    recortar(f_datos, estado)
 
     sesion = requests.Session()
     sesion.headers["User-Agent"] = "tmgvd-proyecto-semestral (uso academico)"
@@ -161,30 +193,28 @@ def main() -> None:
               file=sys.stderr)
 
     t0 = time.time()
-    with gzip.open(f_datos, "at", encoding="utf-8") as fo:
-        while estado["n"] < a.max and estado["cursor"] is not None:
-            r = pedir(sesion, {**params, "cursor": estado["cursor"]})
-            if r is None:
-                print("Se detuvo: fallaron todos los intentos de red. Vuelve a correr el mismo comando.",
-                      file=sys.stderr)
-                break
-            if r.status_code != 200:
-                print(f"Se detuvo con HTTP {r.status_code}: {ocultar(r.text[:300], clave)}", file=sys.stderr)
-                print("Vuelve a correr el mismo comando mañana o con OPENALEX_API_KEY.", file=sys.stderr)
-                break
-            d = r.json()
-            res = d.get("results", [])
-            nuevos = res[: a.max - estado["n"]]
-            for w in nuevos:
-                fo.write(json.dumps(a_registro(w, a.dominio), ensure_ascii=False) + "\n")
-            estado["n"] += len(nuevos)
-            estado["cursor"] = d["meta"].get("next_cursor") if res else None
-            estado["total_disponible"] = d["meta"].get("count")
-            fo.flush()
-            f_estado.write_text(json.dumps(estado))
-            quedan = r.headers.get("X-RateLimit-Remaining-USD", "?")
-            print(f"{a.dominio}: {estado['n']}/{min(a.max, estado['total_disponible'] or a.max)} "
-                  f"({time.time() - t0:.0f}s, presupuesto restante US${quedan})", flush=True)
+    while estado["n"] < a.max and estado["cursor"] is not None:
+        r = pedir(sesion, {**params, "cursor": estado["cursor"]})
+        if r is None:
+            print("Se detuvo: fallaron todos los intentos de red. Vuelve a correr el mismo comando.",
+                  file=sys.stderr)
+            break
+        if r.status_code != 200:
+            print(f"Se detuvo con HTTP {r.status_code}: {ocultar(r.text[:300], clave)}", file=sys.stderr)
+            print("Vuelve a correr el mismo comando mañana o con OPENALEX_API_KEY.", file=sys.stderr)
+            break
+        d = r.json()
+        res = d.get("results", [])
+        nuevos = res[: a.max - estado["n"]]
+        estado["bytes"] = guardar_pagina(
+            f_datos, [json.dumps(a_registro(w, a.dominio), ensure_ascii=False) + "\n" for w in nuevos])
+        estado["n"] += len(nuevos)
+        estado["cursor"] = d["meta"].get("next_cursor") if res else None
+        estado["total_disponible"] = d["meta"].get("count")
+        guardar_estado(f_estado, estado)
+        quedan = r.headers.get("X-RateLimit-Remaining-USD", "?")
+        print(f"{a.dominio}: {estado['n']}/{min(a.max, estado['total_disponible'] or a.max)} "
+              f"({time.time() - t0:.0f}s, presupuesto restante US${quedan})", flush=True)
     print(f"Listo: {estado['n']} trabajos en {f_datos}")
 
 
