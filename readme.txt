@@ -53,6 +53,15 @@ Con el corpus completo: --corpus data/procesado/corpus.jsonl.gz --emb data/proce
 (~10 s por consulta; la primera vez tarda ~3 min porque arma las claves LSH de las bandas y el
 índice BM25, y los guarda junto al corpus en <corpus>.lsh32x4.npz y <corpus>.bm25.npz).
 
+app.py es lo mismo que buscar.py con una página en el navegador: carga todo una vez (12 s con
+el corpus completo) y luego cada consulta tarda décimas de segundo. Tiene los tres modos,
+resultados con el resumen y las palabras de la consulta marcadas, "Parecidos a este" para
+seguir buscando desde un resultado y la lista de casi duplicados. Sólo usa la biblioteca
+estándar (sin dependencias nuevas) y escucha únicamente en 127.0.0.1. Ctrl+C para cerrar.
+
+    python src/app.py --emb prueba/embeddings.npy        # abre http://127.0.0.1:8000
+    python src/app.py --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
+
 rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]. Búsqueda
 híbrida: une los 1000 mejores por significado (SimHash) y los 1000 mejores por palabras
 (BM25) con Reciprocal Rank Fusion, descarta los casi duplicados entre los 50 primeros
@@ -151,6 +160,7 @@ src/simhash.py             SimHash: firmas + Hamming, índice LSH con tablas (co
 src/exp_busqueda.py        experimentos de búsqueda por significado (base, multiprobe,
                            proyecciones, escala)
 src/buscar.py              consulta: parecidos por significado y casi duplicados de un texto
+src/app.py, src/app.html   la misma consulta con interfaz web (servidor local y página)
 src/hibrido.py             búsqueda híbrida: BM25, Reciprocal Rank Fusion y recuperar()
 src/exp_hibrido.py         elección de los parámetros de la búsqueda híbrida (k de RRF, peso de BM25)
 src/rag.py                 pregunta -> respuesta de Claude con citas a los resúmenes (RAG)

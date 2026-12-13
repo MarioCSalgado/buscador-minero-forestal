@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buscador · minería y forestal</title>
+<style>
+  :root {
+    --fondo: #f5f3ee; --papel: #ffffff; --tinta: #1f2a24; --suave: #5d6a62; --linea: #e3e0d8;
+    --bosque: #2f6b4f; --bosque-claro: #e4efe8; --cobre: #a85a24; --cobre-claro: #f6e8dc;
+    --foco: #1d5fa8; --radio: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 20px 80px; }
+  header h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; font-size: 34px;
+              letter-spacing: -0.01em; margin: 0 0 6px; }
+  header p { margin: 0; color: var(--suave); }
+  form { margin-top: 28px; }
+  .barra { display: flex; gap: 10px; }
+  .barra input { flex: 1; font: inherit; font-size: 18px; padding: 14px 16px; border: 1px solid var(--linea);
+                 border-radius: var(--radio); background: var(--papel); color: var(--tinta); }
+  button, select { font: inherit; cursor: pointer; }
+  .barra button { padding: 0 24px; border: 0; border-radius: var(--radio); background: var(--bosque);
+                  color: #fff; font-weight: 600; }
+  .barra button:hover { background: #255a41; }
+  :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+  .opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 14px; color: var(--suave); font-size: 14px; }
+  .modos { display: inline-flex; background: var(--papel); border: 1px solid var(--linea); border-radius: 999px; padding: 3px; }
+  .modos input { position: absolute; opacity: 0; pointer-events: none; }
+  .modos label { padding: 5px 14px; border-radius: 999px; cursor: pointer; color: var(--suave); }
+  .modos input:checked + label { background: var(--tinta); color: #fff; }
+  .modos input:focus-visible + label { outline: 3px solid var(--foco); }
+  .opciones select { padding: 5px 8px; border: 1px solid var(--linea); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+  .ejemplos { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+  .ejemplos span { color: var(--suave); padding: 5px 0; }
+  .ejemplos button { border: 1px solid var(--linea); background: transparent; border-radius: 999px; padding: 5px 12px; color: var(--tinta); }
+  .ejemplos button:hover { background: var(--papel); }
+  #estado { margin: 28px 0 12px; color: var(--suave); font-size: 14px; min-height: 1.5em; }
+  #estado.error { color: #a12b2b; }
+  h2 { font-family: Georgia, serif; font-weight: 600; font-size: 20px; margin: 36px 0 4px; }
+  .nota { color: var(--suave); font-size: 14px; margin: 0 0 12px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  .doc { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 18px 20px; margin-bottom: 12px; }
+  .doc.consulta { border-left: 4px solid var(--tinta); }
+  .doc h3 { font-size: 17px; margin: 0 0 6px; line-height: 1.35; }
+  .doc h3 a { color: var(--tinta); text-decoration: none; }
+  .doc h3 a:hover { text-decoration: underline; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--suave); }
+  .chip { padding: 1px 9px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+  .mineria { background: var(--cobre-claro); color: var(--cobre); }
+  .forestal { background: var(--bosque-claro); color: var(--bosque); }
+  .valor { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .valor i { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--linea); overflow: hidden; }
+  .valor i b { display: block; height: 100%; background: var(--bosque); }
+  .texto { margin: 10px 0 0; color: #34403a; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 3;
+           -webkit-box-orient: vertical; overflow: hidden; }
+  .doc.abierto .texto { -webkit-line-clamp: unset; display: block; }
+  mark { background: #fbeec2; color: inherit; border-radius: 2px; }
+  .acciones { margin-top: 10px; display: flex; gap: 16px; font-size: 14px; }
+  .acciones button { border: 0; background: none; padding: 0; color: var(--bosque); font-weight: 600; }
+  .acciones button:hover { text-decoration: underline; }
+  .pos { color: var(--suave); font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .vacio { color: var(--suave); font-size: 15px; }
+  footer { margin-top: 56px; color: var(--suave); font-size: 13px; border-top: 1px solid var(--linea); padding-top: 16px; }
+  @media (max-width: 560px) { header h1 { font-size: 27px; } .barra { flex-direction: column; } .barra button { padding: 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Buscador de minería y forestal</h1>
+    <p>Resúmenes técnicos de OpenAlex, buscados por significado y por palabras.</p>
+  </header>
+
+  <form id="form" role="search">
+    <div class="barra">
+      <label for="q" class="visually-hidden" style="position:absolute;left:-9999px">Consulta</label>
+      <input id="q" name="q" type="search" placeholder="Ej.: copper recovery from flotation tailings" autocomplete="off" autofocus>
+      <button type="submit">Buscar</button>
+    </div>
+    <div class="opciones">
+      <div class="modos" role="radiogroup" aria-label="Modo de búsqueda">
+        <input type="radio" name="modo" id="m-h" value="hibrido" checked><label for="m-h" title="Une significado y palabras (RRF)">Híbrida</label>
+        <input type="radio" name="modo" id="m-s" value="significado"><label for="m-s" title="SimHash de 256 bits + coseno">Significado</label>
+        <input type="radio" name="modo" id="m-p" value="palabras"><label for="m-p" title="BM25">Palabras</label>
+      </div>
+      <label>Resultados
+        <select id="k"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+      </label>
+    </div>
+    <div class="ejemplos">
+      <span>Prueba con:</span>
+      <button type="button">copper recovery from flotation tailings</button>
+      <button type="button">wildfire risk in eucalyptus plantations</button>
+      <button type="button">slope stability in open pit mines</button>
+      <button type="button">carbon sequestration in tropical forests</button>
+    </div>
+  </form>
+
+  <p id="estado" aria-live="polite"></p>
+  <div id="salida"></div>
+
+  <footer>Proyecto semestral TMGVD 2026 · Franco Ponce y Mario Salgado · Universidad de Concepción.
+    Valor de cada resultado: coseno con la consulta (all-MiniLM-L6-v2). Casi duplicados: MinHash + LSH (32 bandas de 4) y Jaccard de shingles de 3 palabras ≥ 0,5.</footer>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const NOMBRE_MODO = { hibrido: "híbrida", significado: "por significado", palabras: "por palabras" };
+const num = (x, d = 3) => x.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function el(tag, clase, texto) {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  if (texto != null) e.textContent = texto;
+  return e;
+}
+
+// Texto con las palabras de la consulta marcadas, sin usar innerHTML (los datos vienen del corpus).
+function resaltado(texto, consulta) {
+  const p = el("p", "texto");
+  const palabras = [...new Set((consulta || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [])];
+  if (!palabras.length) { p.textContent = texto; return p; }
+  const re = new RegExp("\\b(" + palabras.join("|") + ")", "gi");
+  let i = 0;
+  for (const m of texto.matchAll(re)) {
+    p.append(texto.slice(i, m.index), el("mark", null, m[0]));
+    i = m.index + m[0].length;
+  }
+  p.append(texto.slice(i));
+  return p;
+}
+
+function tarjeta(d, { pos, consulta, etiqueta, esConsulta }) {
+  const li = el("li", "doc" + (esConsulta ? " consulta" : ""));
+  const h = el("h3");
+  if (pos) h.append(el("span", "pos", pos + "."));
+  const a = el("a", null, d.titulo);
+  a.href = "https://openalex.org/" + d.id; a.target = "_blank"; a.rel = "noopener";
+  h.append(a);
+  const meta = el("div", "meta");
+  meta.append(el("span", "chip " + d.dominio, d.dominio === "mineria" ? "minería" : "forestal"));
+  if (d.anio) meta.append(el("span", null, d.anio));
+  if (d.tema) meta.append(el("span", null, d.tema));
+  if (etiqueta) {
+    const v = el("span", "valor", etiqueta + " " + num(d.valor));
+    const barra = el("i"); const b = el("b"); b.style.width = Math.max(0, Math.min(1, d.valor)) * 100 + "%";
+    barra.append(b); v.prepend(barra); meta.append(v);
+  }
+  li.append(h, meta, resaltado(d.texto, consulta));
+  const acc = el("div", "acciones");
+  const ver = el("button", null, "Ver resumen completo");
+  ver.type = "button";
+  ver.onclick = () => { const ab = li.classList.toggle("abierto"); ver.textContent = ab ? "Ver menos" : "Ver resumen completo"; };
+  acc.append(ver);
+  if (!esConsulta) {
+    const par = el("button", null, "Parecidos a este");
+    par.type = "button";
+    par.onclick = () => buscar({ idx: d.idx });
+    acc.append(par);
+  }
+  li.append(acc);
+  return li;
+}
+
+function modo() { return document.querySelector("input[name=modo]:checked").value; }
+
+async function buscar(p, guardar = true) {
+  const params = new URLSearchParams({ modo: p.modo || modo(), k: p.k || $("#k").value });
+  if (p.idx != null) params.set("idx", p.idx); else params.set("q", p.q);
+  if (guardar) history.pushState(null, "", "?" + params);
+  const estado = $("#estado");
+  estado.className = ""; estado.textContent = "Buscando…";
+  let r;
+  try {
+    const resp = await fetch("/api/buscar?" + params);
+    r = await resp.json();
+    if (!resp.ok) throw new Error(r.error || "error del servidor");
+  } catch (e) {
+    estado.className = "error"; estado.textContent = "No se pudo buscar: " + e.message; return;
+  }
+  const texto = r.consulta ? r.consulta.texto : params.get("q");
+  estado.textContent = `${r.resultados.length} resultados en ${num(r.segundos, 2)} s · búsqueda ${NOMBRE_MODO[r.modo]} entre ${r.n_docs.toLocaleString("es-CL")} resúmenes`;
+  const salida = $("#salida"); salida.replaceChildren();
+  if (r.consulta) {
+    salida.append(el("h2", null, "Documento de consulta"));
+    const ol = el("ol"); ol.append(tarjeta(r.consulta, { esConsulta: true })); salida.append(ol);
+  }
+  salida.append(el("h2", null, "Más parecidos"));
+  salida.append(el("p", "nota", r.modo === "hibrido" ? "Ordenados por la fusión de significado y palabras (RRF); la barra muestra el coseno."
+                                : r.modo === "significado" ? "Ordenados por coseno." : "Ordenados por BM25; la barra muestra el coseno."));
+  const ol = el("ol");
+  r.resultados.forEach((d, i) => ol.append(tarjeta(d, { pos: i + 1, consulta: texto.length < 200 ? texto : "", etiqueta: "coseno" })));
+  if (!r.resultados.length) ol.append(el("li", "vacio", "Sin resultados."));
+  salida.append(ol);
+  salida.append(el("h2", null, `Casi duplicados (${r.n_duplicados})`));
+  salida.append(el("p", "nota", `LSH propuso ${r.candidatos_lsh.toLocaleString("es-CL")} candidatos; se muestran los que tienen Jaccard ≥ 0,5` +
+                                (r.n_duplicados > 50 ? " (los primeros 50)." : ".")));
+  const od = el("ol");
+  r.duplicados.forEach(d => od.append(tarjeta(d, { etiqueta: "Jaccard" })));
+  if (!r.duplicados.length) od.append(el("li", "vacio", r.consulta ? "Este resumen no tiene copias en el corpus." : "Ninguno: lo normal para una consulta corta."));
+  salida.append(od);
+  if (p.q != null) $("#q").value = p.q;
+}
+
+function desdeURL() {
+  const u = new URLSearchParams(location.search);
+  if (u.get("modo")) document.querySelector(`input[name=modo][value=${CSS.escape(u.get("modo"))}]`)?.click();
+  if (u.get("k")) $("#k").value = u.get("k");
+  const k = u.get("k") || undefined;
+  if (u.has("idx")) buscar({ idx: +u.get("idx"), k }, false);
+  else if (u.get("q")) buscar({ q: u.get("q"), k }, false);
+  else { $("#salida").replaceChildren(); $("#estado").textContent = ""; }
+}
+
+$("#form").onsubmit = e => { e.preventDefault(); const q = $("#q").value.trim(); if (q) buscar({ q }); };
+document.querySelectorAll(".ejemplos button").forEach(b => b.onclick = () => { $("#q").value = b.textContent; buscar({ q: b.textContent }); });
+window.onpopstate = desdeURL;
+desdeURL();
+</script>
+</body>
+</html>

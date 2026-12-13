@@ -76,18 +76,21 @@ def rrf(listas, k: int = 20, pesos=None) -> list[int]:
 
 
 def recuperar(q: np.ndarray, consulta: str, X: np.ndarray, textos: list[str], corpus: str,
-              modo: str = "hibrido", m: int = 1000, excluir: int | None = None) -> list[int]:
+              modo: str = "hibrido", m: int = 1000, excluir: int | None = None,
+              indice: FirmasHamming | None = None, bm25: BM25 | None = None) -> list[int]:
     """Documentos ordenados para la consulta (vector q y texto `consulta`).
 
     hibrido: RRF (k=20) de los m mejores por significado (SimHash 256 bits + reordenar m con el coseno
     exacto) y los m mejores por BM25; significado o palabras usa sólo una de las listas.
+    indice y bm25 ya armados evitan rehacerlos en cada consulta (app.py).
     """
     m = min(m, len(X) - 1)
     listas = []
     if modo != "palabras":
-        listas.append(FirmasHamming(X.shape[1], 256).indexar(X).buscar(q, m, reordenar=m, X=X))
+        indice = indice or FirmasHamming(X.shape[1], 256).indexar(X)
+        listas.append(indice.buscar(q, m, reordenar=m, X=X))
     if modo != "significado":
-        s = BM25.de_corpus(textos, corpus).puntajes(consulta)
+        s = (bm25 or BM25.de_corpus(textos, corpus)).puntajes(consulta)
         top = np.argpartition(-s, m)[:m]
         top = top[np.argsort(-s[top], kind="stable")]
         listas.append(top[s[top] > 0])  # sin documentos que no comparten ninguna palabra
