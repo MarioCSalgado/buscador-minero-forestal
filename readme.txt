@@ -50,7 +50,8 @@ Con los datos de ejemplo y los embeddings de la prueba rápida:
     python src/buscar.py --id W2038705035 --emb prueba/embeddings.npy   # por id de OpenAlex
 
 Con el corpus completo: --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
-(cada consulta rehace las firmas MinHash del corpus, unos 2 minutos).
+(~10 s por consulta; la primera vez tarda ~3 min porque arma las claves LSH de las bandas y el
+índice BM25, y los guarda junto al corpus en <corpus>.lsh32x4.npz y <corpus>.bm25.npz).
 
 rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]. Búsqueda
 híbrida: une los 1000 mejores por significado (SimHash) y los 1000 mejores por palabras

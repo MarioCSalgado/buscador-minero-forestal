@@ -11,6 +11,12 @@ import minhash_lsh as ml
 from simhash import FirmasHamming
 
 
+def firma_corpus(corpus: str, n: int) -> np.ndarray:
+    """Tamaño, fecha y documentos del corpus: si cambia, los índices guardados se rehacen."""
+    st = os.stat(corpus)
+    return np.array([st.st_size, st.st_mtime_ns, n], np.int64)
+
+
 class BM25:
     """BM25 (Okapi) sobre los tokens de minhash_lsh.tokenizar."""
 
@@ -34,8 +40,7 @@ class BM25:
     def de_corpus(cls, textos: list[str], corpus: str) -> "BM25":
         """Lee el índice de <corpus>.bm25.npz; si falta o el corpus cambió, lo arma y lo guarda."""
         ruta = corpus + ".bm25.npz"
-        st = os.stat(corpus)
-        firma = np.array([st.st_size, st.st_mtime_ns, len(textos)], np.int64)
+        firma = firma_corpus(corpus, len(textos))
         if os.path.exists(ruta):
             z = np.load(ruta)
             if np.array_equal(z["firma"], firma):

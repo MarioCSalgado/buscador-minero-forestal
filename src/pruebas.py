@@ -16,7 +16,7 @@ import numpy as np
 import lshbloom as lb
 import minhash_lsh as ml
 import sinteticos
-from buscar import casi_duplicados
+from buscar import casi_duplicados, claves_lsh, claves_lsh_corpus
 from hibrido import BM25, recuperar, rrf
 from rag import sin_duplicados
 from simhash import FirmasHamming, IndiceLSH
@@ -91,9 +91,13 @@ def prueba_busqueda():
 
 def prueba_casi_duplicados():
     textos = [TEXTO, OTRO] + [sinteticos.variante(TEXTO, "aviso", 0, random.Random(1), [])]
-    S = ml.shingles_lote(textos)
-    ids, jac, _ = casi_duplicados(S, ml.shingles(TEXTO), excluir=0)
+    ids, jac, _ = casi_duplicados(claves_lsh(textos), textos, TEXTO, excluir=0)
     assert ids.tolist() == [2] and 0.5 <= jac[0] < 1, (ids, jac)
+    with tempfile.TemporaryDirectory() as d:  # las claves guardadas son las mismas
+        corpus = os.path.join(d, "c.jsonl.gz")
+        open(corpus, "w").close()
+        assert np.array_equal(claves_lsh_corpus(textos, corpus), claves_lsh_corpus(textos, corpus))
+        assert os.path.exists(corpus + ".lsh32x4.npz")
 
 
 def prueba_rag_sin_duplicados():

@@ -11,5 +11,6 @@ __pycache__/
 *.pyc
 # salidas de la prueba rápida del readme
 prueba/
-# índice BM25 de rag.py (se rehace solo si falta)
+# índices guardados de rag.py y buscar.py (se rehacen solos si faltan)
 *.bm25.npz
+*.lsh32x4.npz

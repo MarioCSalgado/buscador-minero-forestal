@@ -20,30 +20,47 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import sys
 
 import numpy as np
 
 import lshbloom as lb
 import minhash_lsh as ml
-from hibrido import recuperar
+from hibrido import firma_corpus, recuperar
 
 MODELO = "sentence-transformers/all-MiniLM-L6-v2"
 
 
-def casi_duplicados(S: list[np.ndarray], sq: np.ndarray, b: int = 32, r: int = 4, t: float = 0.5,
-                    excluir: int | None = None):
-    """Documentos de S que comparten una banda LSH con el conjunto sq y tienen Jaccard exacto >= t.
+def claves_lsh(textos: list[str], b: int = 32, r: int = 4) -> np.ndarray:
+    """Claves de las b bandas de la firma MinHash (128 permutaciones) de cada texto, (n, b)."""
+    return lb.claves_bandas(ml.MinHasher(128).firmas(ml.shingles_lote(textos)), b, r)
 
-    Devuelve (ids, jaccard) ordenados de mayor a menor Jaccard, y cuántos candidatos se verificaron.
+
+def claves_lsh_corpus(textos: list[str], corpus: str, b: int = 32, r: int = 4) -> np.ndarray:
+    """claves_lsh guardadas en <corpus>.lsh<b>x<r>.npz; se rehacen si el corpus cambió."""
+    ruta, firma = f"{corpus}.lsh{b}x{r}.npz", firma_corpus(corpus, len(textos))
+    if os.path.exists(ruta):
+        z = np.load(ruta)
+        if np.array_equal(z["firma"], firma):
+            return z["claves"]
+    K = claves_lsh(textos, b, r)
+    np.savez(ruta, firma=firma, claves=K)
+    return K
+
+
+def casi_duplicados(K: np.ndarray, textos: list[str], consulta: str, b: int = 32, r: int = 4,
+                    t: float = 0.5, excluir: int | None = None):
+    """Textos que comparten una banda LSH (claves K) con la consulta y tienen Jaccard exacto >= t.
+
+    Sólo se calculan los shingles de los candidatos. Devuelve (ids, jaccard) ordenados de mayor
+    a menor Jaccard, y cuántos candidatos se verificaron.
     """
-    mh = ml.MinHasher(128)
-    K = lb.claves_bandas(mh.firmas(S), b, r)
-    kq = lb.claves_bandas(mh.firmas([sq]), b, r)[0]
-    cand = np.flatnonzero((K == kq).any(axis=1))
+    cand = np.flatnonzero((K == claves_lsh([consulta], b, r)[0]).any(axis=1))
     if excluir is not None:
         cand = cand[cand != excluir]
-    jac = ml.jaccard_exacto(S + [sq], cand, np.full(len(cand), len(S)))
+    S = [ml.shingles(textos[j]) for j in cand] + [ml.shingles(consulta)]
+    jac = ml.jaccard_exacto(S, np.arange(len(cand)), np.full(len(cand), len(cand)))
     ok = jac >= t
     orden = np.argsort(-jac[ok], kind="stable")
     return cand[ok][orden], jac[ok][orden], len(cand)
@@ -109,8 +126,7 @@ def main():
     for j in top:
         print(fila(docs[j], f"{X[j] @ q:.3f}"))
 
-    S = ml.shingles_lote(textos)
-    ids, jac, nc = casi_duplicados(S, ml.shingles(texto), t=a.t, excluir=i)
+    ids, jac, nc = casi_duplicados(claves_lsh_corpus(textos, a.corpus), textos, texto, t=a.t, excluir=i)
     print(f"\nCASI DUPLICADOS (Jaccard de shingles de 3 palabras >= {a.t}; "
           f"LSH propuso {nc} candidatos de {n})")
     for j, v in zip(ids, jac):
