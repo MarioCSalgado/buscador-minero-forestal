@@ -1,4 +1,5 @@
-# Imagen para Hugging Face Spaces (sdk: docker). La arma subir_space.sh junto con src/ y los datos.
+# Imagen del buscador para Azure Container Apps (ver subir_azure.sh) o Hugging Face Spaces (subir_space.sh).
+# Contexto: la carpeta codigo/; .dockerignore deja pasar solo src/, requirements.txt y los dos archivos de datos.
 FROM python:3.11-slim
 
 RUN useradd -m -u 1000 user

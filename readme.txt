@@ -62,11 +62,21 @@ estándar (sin dependencias nuevas) y escucha únicamente en 127.0.0.1. Ctrl+C p
     python src/app.py --emb prueba/embeddings.npy        # abre http://127.0.0.1:8000
     python src/app.py --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
 
-Compartir con un link público, https://minero-forestal.pages.dev: con la app corriendo, este
-script abre un túnel de Cloudflare hacia ella y hace que el link apunte al túnel. Funciona mientras
-el PC, la app y el script sigan abiertos; con Ctrl+C el link pasa a decir que el buscador está
-apagado. Requiere cloudflared (winget install --id Cloudflare.cloudflared) y, la primera vez,
-npm install y npx wrangler login dentro de despliegue/cloudflare/.
+Link público: https://minero-forestal.pages.dev . Una función de Cloudflare Pages reenvía cada visita
+a la dirección guardada en su KV (clave "url"), que hoy es la app en Azure Container Apps (Brazil South,
+1,5 vCPU y 3 GB, escala a cero). Tras un rato sin visitas, la primera tarda ~45 s en arrancar; las
+consultas siguientes, menos de 1 s. Para publicar una versión nueva (requiere az login y Docker
+Desktop abierto; construye la imagen en el PC y la sube, ~2 GB):
+
+    sh despliegue/subir_azure.sh
+
+Si la URL de la app cambiara: npx wrangler kv key put url "https://..." --namespace-id <id de
+wrangler.toml> --remote, dentro de despliegue/cloudflare/.
+
+Alternativa sin Azure, desde el PC: con la app corriendo, compartir.sh abre un túnel de Cloudflare y
+hace que el link apunte a él mientras siga abierto; al cerrarlo, el link vuelve a la dirección que
+tenía. Requiere cloudflared (winget install --id Cloudflare.cloudflared) y, la primera vez, npm
+install y npx wrangler login dentro de despliegue/cloudflare/.
 
     sh despliegue/cloudflare/compartir.sh
 

@@ -1,0 +1,8 @@
+# La imagen del buscador (despliegue/Dockerfile) solo necesita esto; lo demás (1,8 GB de data/) no se sube.
+*
+!requirements.txt
+!src/*.py
+!src/app.html
+!src/img/*.jpg
+!data/procesado/corpus.jsonl.gz
+!data/procesado/embeddings.npy
