@@ -62,6 +62,14 @@ estándar (sin dependencias nuevas) y escucha únicamente en 127.0.0.1. Ctrl+C p
     python src/app.py --emb prueba/embeddings.npy        # abre http://127.0.0.1:8000
     python src/app.py --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
 
+Para publicarlo en un Space de Hugging Face (Docker, gratis, 16 GB de RAM): iniciar sesión con
+hf auth login (token con permiso de escritura) y, desde esta carpeta,
+
+    sh despliegue/subir_space.sh USUARIO/NOMBRE_DEL_SPACE
+
+Sube el corpus completo, los embeddings, src/ y despliegue/Dockerfile; el Space arma los índices
+al construirse (unos minutos) y queda en https://huggingface.co/spaces/USUARIO/NOMBRE_DEL_SPACE.
+
 rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]. Búsqueda
 híbrida: une los 1000 mejores por significado (SimHash) y los 1000 mejores por palabras
 (BM25) con Reciprocal Rank Fusion, descarta los casi duplicados entre los 50 primeros

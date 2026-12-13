@@ -5,7 +5,8 @@
 
 Carga el corpus, los embeddings, el modelo y los índices (SimHash, BM25, claves LSH) una sola
 vez y abre http://127.0.0.1:8000. Cada consulta tarda décimas de segundo. Sólo usa la biblioteca
-estándar de Python (http.server); se escucha únicamente en esta máquina.
+estándar de Python (http.server). Por defecto escucha únicamente en esta máquina; con --host 0.0.0.0
+queda abierto a la red (así corre en Hugging Face Spaces, ver despliegue/).
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import json
 import re
 import time
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -116,12 +117,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--corpus", default="data/muestra/corpus_muestra.jsonl.gz")
     ap.add_argument("--emb", help="embeddings del corpus (.npy, mismo orden); sin esto se calculan")
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 para aceptar visitas de otras máquinas")
     ap.add_argument("--puerto", type=int, default=8000)
     ap.add_argument("--no-abrir", action="store_true", help="no abrir el navegador")
     a = ap.parse_args()
     b = Buscador(a.corpus, a.emb)
     pagina = Path(__file__).with_name("app.html").read_bytes()
-    srv = HTTPServer(("127.0.0.1", a.puerto), manejador(b, pagina))
+    srv = ThreadingHTTPServer((a.host, a.puerto), manejador(b, pagina))
     url = f"http://127.0.0.1:{a.puerto}"
     print(f"abierto en {url}  (Ctrl+C para cerrar)")
     if not a.no_abrir:
