@@ -478,6 +478,13 @@ def _flujo_completo(textos, b, r, t=None, tipo="palabras", k=3):
     return S, sig, ci, cj, info, jac
 
 
+def tamanos_grupos(n: int, pi: np.ndarray, pj: np.ndarray) -> np.ndarray:
+    """Tamaño de cada grupo de duplicados: componentes conexas del grafo de pares (i, j)."""
+    from scipy.sparse.csgraph import connected_components
+    g = sp.coo_matrix((np.ones(len(pi), np.int8), (pi, pj)), shape=(n, n))
+    return np.bincount(connected_components(g, directed=False)[1])
+
+
 def exp_completo(a):
     docs = cargar(a.corpus)
     n = len(docs)
@@ -495,19 +502,7 @@ def exp_completo(a):
     m = jac >= a.t
     pi, pj, pv = ci[m], cj[m], jac[m]
 
-    # grupos de duplicados (union-find)
-    padre = np.arange(n)
-
-    def raiz(x):
-        while padre[x] != x:
-            padre[x] = padre[padre[x]]; x = padre[x]
-        return x
-    for x, y in zip(pi, pj):
-        rx, ry = raiz(x), raiz(y)
-        if rx != ry:
-            padre[ry] = rx
-    raices = np.array([raiz(x) for x in range(n)])
-    _, tam = np.unique(raices, return_counts=True)
+    tam = tamanos_grupos(n, pi, pj)
 
     resumen = {
         "documentos": n, "shingle": a.shingle, "k": a.k, "b": a.b, "r": a.r, "t": a.t,

@@ -17,6 +17,7 @@ import lshbloom as lb
 import minhash_lsh as ml
 import sinteticos
 from buscar import casi_duplicados, claves_lsh, claves_lsh_corpus
+from exp_duplicados import tamanos_grupos
 from hibrido import BM25, recuperar, rrf
 from rag import sin_duplicados
 from simhash import FirmasHamming, IndiceLSH
@@ -98,6 +99,8 @@ def prueba_casi_duplicados():
         open(corpus, "w").close()
         assert np.array_equal(claves_lsh_corpus(textos, corpus), claves_lsh_corpus(textos, corpus))
         assert os.path.exists(corpus + ".lsh32x4.npz")
+    # grupos: 0-1-2 encadenados por pares, 3 y 4 solos
+    assert sorted(tamanos_grupos(5, np.array([0, 1]), np.array([1, 2]))) == [1, 1, 3]
 
 
 def prueba_rag_sin_duplicados():
