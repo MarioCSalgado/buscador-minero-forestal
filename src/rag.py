@@ -6,7 +6,7 @@
 
 1. Recuperar (--modo hibrido, por defecto): dos listas de 1000, una por significado (SimHash
    256 bits + reordenar con el coseno exacto, ver hibrido.py) y otra por palabras (BM25),
-   unidas con Reciprocal Rank Fusion (puntaje = suma de 1/(60 + puesto)). Se toman las
+   unidas con Reciprocal Rank Fusion (puntaje = suma de 1/(20 + puesto), ver exp_hibrido.py). Se toman las
    --candidatos primeras. --modo significado o palabras usa sólo una de las dos listas.
 2. Quitar casi duplicados: se recorren en orden y se descarta el que tenga Jaccard de shingles
    >= 0,5 con uno ya elegido (el corpus tiene grupos de hasta 452 copias), hasta juntar --k.

@@ -56,12 +56,17 @@ class BM25:
         return self.W[:, c] @ self.idf[c] if c else np.zeros(self.W.shape[0], np.float32)
 
 
-def rrf(listas, k: int = 60) -> list[int]:
-    """Reciprocal Rank Fusion: ordena por la suma de 1/(k + puesto) en cada lista."""
+def rrf(listas, k: int = 20, pesos=None) -> list[int]:
+    """Reciprocal Rank Fusion: ordena por la suma de peso/(k + puesto) en cada lista.
+
+    k=20 y no el 60 habitual: con 60 ganan documentos a media altura en las dos listas por sobre
+    los primeros de cada una (ver exp_hibrido.py: recall@10 por título 0,878 contra 0,847, y en el ejemplo del
+    eucalipto 4 de 10 resultados con los dos temas contra 2).
+    """
     p: dict[int, float] = {}
-    for lista in listas:
+    for lista, w in zip(listas, pesos or [1] * len(listas)):
         for puesto, j in enumerate(lista, 1):
-            p[int(j)] = p.get(int(j), 0) + 1 / (k + puesto)
+            p[int(j)] = p.get(int(j), 0) + w / (k + puesto)
     return sorted(p, key=p.get, reverse=True)
 
 
@@ -69,7 +74,7 @@ def recuperar(q: np.ndarray, consulta: str, X: np.ndarray, textos: list[str], co
               modo: str = "hibrido", m: int = 1000, excluir: int | None = None) -> list[int]:
     """Documentos ordenados para la consulta (vector q y texto `consulta`).
 
-    hibrido: RRF de los m mejores por significado (SimHash 256 bits + reordenar m con el coseno
+    hibrido: RRF (k=20) de los m mejores por significado (SimHash 256 bits + reordenar m con el coseno
     exacto) y los m mejores por BM25; significado o palabras usa sólo una de las listas.
     """
     m = min(m, len(X) - 1)

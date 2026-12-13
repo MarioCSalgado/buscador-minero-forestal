@@ -63,6 +63,12 @@ el corpus completo); si el corpus cambia, se rehace solo.
 
     python src/rag.py "copper recovery from flotation tailings" --emb prueba/embeddings.npy --sin-llm
 
+exp_hibrido.py elige los parámetros de la fusión (k de RRF y peso de BM25) con 1000 títulos
+usados como consulta (acierto = encontrar su propio resumen) y 4 consultas de ejemplo; escribe
+resultados/busqueda/hibrido.csv (~2 min, necesita el corpus completo y sus embeddings):
+
+    python src/exp_hibrido.py
+
 CORRIDA COMPLETA
 ----------------
 1. Clave gratuita de OpenAlex en https://openalex.org/settings/api ; guardarla en el
@@ -145,6 +151,7 @@ src/exp_busqueda.py        experimentos de búsqueda por significado (base, mult
                            proyecciones, escala)
 src/buscar.py              consulta: parecidos por significado y casi duplicados de un texto
 src/hibrido.py             búsqueda híbrida: BM25, Reciprocal Rank Fusion y recuperar()
+src/exp_hibrido.py         elección de los parámetros de la búsqueda híbrida (k de RRF, peso de BM25)
 src/rag.py                 pregunta -> respuesta de Claude con citas a los resúmenes (RAG)
 src/pruebas.py             pruebas de los algoritmos propios contra la teoría y el cálculo exacto
 
