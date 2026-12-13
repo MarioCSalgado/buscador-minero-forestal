@@ -6,7 +6,7 @@
 Carga el corpus, los embeddings, el modelo y los índices (SimHash, BM25, claves LSH) una sola
 vez y abre http://127.0.0.1:8000. Cada consulta tarda décimas de segundo. Sólo usa la biblioteca
 estándar de Python (http.server). Por defecto escucha únicamente en esta máquina; con --host 0.0.0.0
-queda abierto a la red (así corre en Hugging Face Spaces, ver despliegue/).
+queda abierto a la red (así corre dentro de un contenedor, ver despliegue/Dockerfile).
 """
 from __future__ import annotations
 
