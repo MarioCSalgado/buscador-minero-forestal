@@ -89,6 +89,10 @@ def manejador(b: Buscador, pagina: bytes):
             u = urlparse(self.path)
             if u.path == "/":
                 return self.responder(200, pagina, "text/html; charset=utf-8")
+            if u.path.startswith("/img/"):
+                f = Path(__file__).with_name("img") / Path(u.path).name  # .name evita salir de img/
+                if f.suffix == ".jpg" and f.is_file():
+                    return self.responder(200, f.read_bytes(), "image/jpeg")
             if u.path != "/api/buscar":
                 return self.responder(404, b"no encontrado", "text/plain; charset=utf-8")
             p = {c: v[0] for c, v in parse_qs(u.query).items()}
