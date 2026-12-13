@@ -30,6 +30,7 @@ import minhash_lsh as ml
 from hibrido import firma_corpus, recuperar
 
 MODELO = "sentence-transformers/all-MiniLM-L6-v2"
+ORDEN = {"hibrido": "RRF de significado y BM25", "significado": "coseno", "palabras": "BM25"}
 
 
 def claves_lsh(textos: list[str], b: int = 32, r: int = 4) -> np.ndarray:
@@ -84,7 +85,7 @@ def main():
     ap.add_argument("--id", help="id de OpenAlex del documento (p. ej. W2034567890)")
     ap.add_argument("--corpus", default="data/muestra/corpus_muestra.jsonl.gz")
     ap.add_argument("--emb", help="embeddings del corpus (.npy, mismo orden); sin esto se calculan")
-    ap.add_argument("--k", type=int, default=10, help="cuántos resultados por significado")
+    ap.add_argument("--k", type=int, default=10, help="cuántos documentos parecidos mostrar")
     ap.add_argument("--modo", choices=["hibrido", "significado", "palabras"], default="hibrido")
     ap.add_argument("--t", type=float, default=0.5, help="Jaccard mínimo para casi duplicado")
     a = ap.parse_args()
@@ -122,7 +123,7 @@ def main():
 
     textos = [d["texto"] for d in docs]
     top = recuperar(q, texto, X, textos, a.corpus, a.modo, excluir=i)[:a.k]
-    print(f"\nMÁS PARECIDOS, modo {a.modo} (valor = coseno; de {n} documentos)")
+    print(f"\nMÁS PARECIDOS, modo {a.modo} (orden: {ORDEN[a.modo]}; valor = coseno; de {n} documentos)")
     for j in top:
         print(fila(docs[j], f"{X[j] @ q:.3f}"))
 
