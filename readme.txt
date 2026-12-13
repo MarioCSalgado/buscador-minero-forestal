@@ -62,12 +62,13 @@ estándar (sin dependencias nuevas) y escucha únicamente en 127.0.0.1. Ctrl+C p
     python src/app.py --emb prueba/embeddings.npy        # abre http://127.0.0.1:8000
     python src/app.py --corpus data/procesado/corpus.jsonl.gz --emb data/procesado/embeddings.npy
 
-Compartir con un link público: con la app corriendo, un túnel de Cloudflare (gratis, sin cuenta;
-instalar con winget install --id Cloudflare.cloudflared) da un link https://….trycloudflare.com
-que lleva al buscador de esta máquina. Funciona mientras el PC, la app y el túnel sigan abiertos,
-y el link cambia cada vez que se abre el túnel.
+Compartir con un link público, https://minero-forestal.pages.dev: con la app corriendo, este
+script abre un túnel de Cloudflare hacia ella y hace que el link apunte al túnel. Funciona mientras
+el PC, la app y el script sigan abiertos; con Ctrl+C el link pasa a decir que el buscador está
+apagado. Requiere cloudflared (winget install --id Cloudflare.cloudflared) y, la primera vez,
+npm install y npx wrangler login dentro de despliegue/cloudflare/.
 
-    "C:\Program Files (x86)\cloudflared\cloudflared.exe" tunnel --url http://127.0.0.1:8000
+    sh despliegue/cloudflare/compartir.sh
 
 rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]. Búsqueda
 híbrida: une los 1000 mejores por significado (SimHash) y los 1000 mejores por palabras

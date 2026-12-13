@@ -1,0 +1,8 @@
+# Proyecto de Cloudflare Pages: minero-forestal.pages.dev (solo la función que reenvía al túnel).
+name = "minero-forestal"
+pages_build_output_dir = "publico"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "TUNEL"
+id = "527c52adcb9245d58d192ffb8a0e0af5"
