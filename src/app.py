@@ -12,11 +12,12 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import numpy as np
 
@@ -48,7 +49,10 @@ class Buscador:
 
     def doc(self, j: int, valor: float) -> dict:
         d = self.docs[j]
-        return {"idx": int(j), "id": d["id"], "titulo": d.get("titulo") or "(sin título)", "anio": d.get("anio"),
+        titulo = d.get("titulo") or "(sin título)"
+        if re.search(r"%[0-9A-Fa-f]{2}", titulo):  # un título de OpenAlex viene codificado como URL
+            titulo = unquote(titulo)
+        return {"idx": int(j), "id": d["id"], "titulo": titulo, "anio": d.get("anio"),
                 "dominio": d["dominio"], "tema": d.get("topic"), "texto": d["texto"], "valor": round(float(valor), 3)}
 
     def buscar(self, q: str = "", idx: int | None = None, modo: str = "hibrido", k: int = 10) -> dict:
