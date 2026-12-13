@@ -70,6 +70,9 @@ npm install y npx wrangler login dentro de despliegue/cloudflare/.
 
     sh despliegue/cloudflare/compartir.sh
 
+En Windows, iniciar_buscador.bat (doble clic) hace los dos pasos: enciende la app con el corpus
+completo, espera a que cargue y abre el túnel. Para apagar, cerrar sus dos ventanas.
+
 rag.py responde una pregunta con Claude citando los resúmenes recuperados [n]. Búsqueda
 híbrida: une los 1000 mejores por significado (SimHash) y los 1000 mejores por palabras
 (BM25) con Reciprocal Rank Fusion, descarta los casi duplicados entre los 50 primeros
