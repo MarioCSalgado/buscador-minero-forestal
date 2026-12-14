@@ -56,8 +56,8 @@
   .modos input:checked + label { background: #fff; color: var(--tinta); }
   .modos input:focus-visible + label { outline: 3px solid var(--foco); }
   #explica { color: rgba(255,255,255,.85); }
-  .opciones select { padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(12,16,13,.4); color: #fff; min-height: 40px; }
-  .opciones select option { color: var(--tinta); }
+  .modos .etiqueta { display: flex; align-items: center; padding: 0 8px 0 12px; color: rgba(255,255,255,.85); }
+  .modos input[name=k] + label { min-width: 44px; justify-content: center; padding: 8px 12px; }
   .ejemplos { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; font-size: 14px; }
   .ejemplos button { display: inline-flex; gap: 7px; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px;
                      border: 1px solid rgba(255,255,255,.28); background: rgba(12,16,13,.35); backdrop-filter: blur(8px); color: #fff; }
@@ -150,8 +150,13 @@
       <input type="radio" name="modo" id="m-p" value="palabras"><label for="m-p">Por palabras</label>
     </div>
     <span id="explica"></span>
-    <label class="oculto" for="k">Cantidad de resultados</label>
-    <select id="k"><option value="5">5 resultados</option><option value="10" selected>10 resultados</option><option value="20">20 resultados</option><option value="50">50 resultados</option></select>
+    <div class="modos" role="radiogroup" aria-label="Cantidad de resultados">
+      <span class="etiqueta" aria-hidden="true">Resultados</span>
+      <input type="radio" name="k" id="k5" value="5"><label for="k5">5</label>
+      <input type="radio" name="k" id="k10" value="10" checked><label for="k10">10</label>
+      <input type="radio" name="k" id="k20" value="20"><label for="k20">20</label>
+      <input type="radio" name="k" id="k50" value="50"><label for="k50">50</label>
+    </div>
   </div>
   <div class="ejemplos">
     <button type="button" class="m"><b aria-hidden="true"></b>copper recovery from flotation tailings</button>
@@ -239,9 +244,10 @@ function tarjeta(d, { pos, consulta, esConsulta }) {
 }
 
 function modo() { return document.querySelector("input[name=modo]:checked").value; }
+function cantidad() { return document.querySelector("input[name=k]:checked").value; }
 
 async function buscar(p, guardar = true) {
-  const params = new URLSearchParams({ modo: p.modo || modo(), k: p.k || $("#k").value });
+  const params = new URLSearchParams({ modo: p.modo || modo(), k: p.k || cantidad() });
   if (p.idx != null) params.set("idx", p.idx); else params.set("q", p.q);
   if (guardar) history.pushState(null, "", "?" + params);
   document.body.classList.add("buscando");
@@ -296,7 +302,7 @@ document.querySelectorAll("input[name=modo]").forEach(i => i.onchange = mostrarM
 function desdeURL() {
   const u = new URLSearchParams(location.search);
   if (u.get("modo")) document.querySelector(`input[name=modo][value=${CSS.escape(u.get("modo"))}]`)?.click();
-  if (u.get("k")) $("#k").value = u.get("k");
+  if (u.get("k")) { const r = document.querySelector(`input[name=k][value=${CSS.escape(u.get("k"))}]`); if (r) r.checked = true; }
   mostrarModo();
   const k = u.get("k") || undefined;
   if (u.has("idx")) buscar({ idx: +u.get("idx"), k }, false);
